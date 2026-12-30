@@ -219,6 +219,11 @@ export default defineConfig({
   build: {
     outDir: path.resolve(import.meta.dirname, "dist/public"),
     emptyOutDir: true,
+    rollupOptions: {
+      // Lucide's barrel exports many icon files; cap concurrent reads on
+      // constrained build runners to avoid EMFILE (open-file limit) failures.
+      maxParallelFileOps: 10,
+    },
   },
   server: {
     port: 3000,
