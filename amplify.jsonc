@@ -1,9 +1,21 @@
 {
   "name": "devops-portfolio",
+  "env": {
+    "production": {},
+    "preview": {}
+  },
   "deploy": {
     "install": "pnpm install --frozen-lockfile",
     "build": "pnpm build",
     "output_directory": "dist/public"
-  },
-  "spa_fallback": "/index.html"
+  }
+  // Backend config (disabled for this --type; enable with `aws amplifygen3 local init --type fullstack`):
+  // "backend": {
+  //   "auth": {
+  //     "appName": "devops-portfolio",
+  //     "emailAndPassword": {
+  //       "enabled": true
+  //     }
+  //   }
+  // }
 }
