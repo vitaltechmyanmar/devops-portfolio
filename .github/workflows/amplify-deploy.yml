@@ -1,0 +1,126 @@
+name: Deploy to Amplify Gen 3
+
+on:
+  push:
+    branches:
+      - uat
+  workflow_dispatch:
+    inputs:
+      deploy_to:
+        description: Amplify environment to deploy
+        required: true
+        type: choice
+        options:
+          - uat
+          - production
+        default: uat
+
+permissions:
+  contents: read
+
+concurrency:
+  group: amplify-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.4.1
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build site
+        run: pnpm build
+
+      - name: Save built site
+        uses: actions/upload-artifact@v4
+        with:
+          name: amplify-site
+          path: dist/public
+          if-no-files-found: error
+          retention-days: 1
+
+  deploy-uat:
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy_to == 'uat')
+    needs: build
+    runs-on: ubuntu-latest
+    environment: uat
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Check out Amplify config
+        uses: actions/checkout@v4
+
+      - name: Restore built site
+        uses: actions/download-artifact@v4
+        with:
+          name: amplify-site
+          path: dist/public
+
+      - name: Install AWS CLI v2 with Amplify Gen 3 support
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -sSfo awscliv2.zip https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip
+          unzip -q awscliv2.zip
+          sudo ./aws/install --update
+          aws amplifygen3 help > /dev/null
+
+      - name: Sign in to AWS with GitHub OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ap-southeast-2
+
+      - name: Deploy UAT
+        run: aws amplifygen3 deploy --app devops-portfolio --prebuilt -e uat
+
+  deploy-production:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.deploy_to == 'production'
+    needs: build
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Check out Amplify config
+        uses: actions/checkout@v4
+
+      - name: Restore built site
+        uses: actions/download-artifact@v4
+        with:
+          name: amplify-site
+          path: dist/public
+
+      - name: Install AWS CLI v2 with Amplify Gen 3 support
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -sSfo awscliv2.zip https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip
+          unzip -q awscliv2.zip
+          sudo ./aws/install --update
+          aws amplifygen3 help > /dev/null
+
+      - name: Sign in to AWS with GitHub OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ap-southeast-2
+
+      - name: Deploy production
+        run: aws amplifygen3 deploy --app devops-portfolio --prebuilt -e production
