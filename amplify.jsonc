@@ -1,0 +1,9 @@
+{
+  "name": "devops-portfolio",
+  "deploy": {
+    "install": "pnpm install --frozen-lockfile",
+    "build": "pnpm build",
+    "output_directory": "dist/public"
+  },
+  "spa_fallback": "/index.html"
+}
